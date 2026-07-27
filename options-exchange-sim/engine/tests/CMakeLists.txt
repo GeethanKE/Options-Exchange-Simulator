@@ -1,5 +1,6 @@
 add_executable(engine_tests
   test_engine_trivial.cpp
+  test_order_book.cpp
 )
 
 target_link_libraries(engine_tests PRIVATE
