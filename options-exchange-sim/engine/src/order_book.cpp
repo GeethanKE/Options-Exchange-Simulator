@@ -6,7 +6,8 @@
 
 namespace engine {
 
-OrderBook::OrderBook(std::string symbol) : symbol_(std::move(symbol)) {}
+OrderBook::OrderBook(std::string symbol, std::pmr::memory_resource* memory)
+    : symbol_(std::move(symbol)), bids_(memory), asks_(memory), index_(memory) {}
 
 void OrderBook::set_trade_callback(TradeCallback callback) {
     trade_callback_ = std::move(callback);
@@ -52,7 +53,10 @@ ExecutionResult OrderBook::submit_limit_order(OrderId id, Side side, Price price
 
     bool resting = false;
     if (remaining > 0) {
-        PriceLevel& level = (side == Side::Buy) ? bids_[price] : asks_[price];
+        auto* memory = index_.get_allocator().resource();
+        PriceLevel& level = (side == Side::Buy)
+            ? bids_.try_emplace(price, memory).first->second
+            : asks_.try_emplace(price, memory).first->second;
         level.orders.push_back(Order{id, side, price, remaining, next_sequence_++});
         level.total_quantity += remaining;
         index_[id] = OrderLocation{side, price, std::prev(level.orders.end())};
