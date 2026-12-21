@@ -4,6 +4,12 @@
 
 The book matches orders by price and then arrival time. Each side uses an ordered map of price levels with a FIFO list at each level. An order ID hash index stores list iterators. Cancellation takes expected O(log L) time for L price levels because the engine looks up the price level before removing the list entry.
 
+## Mixed replay and regressions
+
+[Benchmark report](reports/replay.md) · [Raw trials](reports/replay.csv) · [Replay source](options-exchange-sim/bench/replay.cpp) · [Regression tests](options-exchange-sim/engine/tests/test_regressions.cpp) · [CI](.github/workflows/engine.yml)
+
+Replay 350,000 mixed messages at three depths. Every variant must match the complete ordered fill stream and restore the seeded depth before a trial is reported.
+
 ## Single-thread microbenchmark
 
 Intel Xeon Platinum 8573C, Linux virtual environment, GCC 14.2.0, -std=c++20 -O3 -DNDEBUG. Each run alternates 500,000 sell limits with 500,000 fully matching market buys. At most one order rests at any time. The benchmark includes clock reads, excludes network I/O and measures neither cancellation latency nor deep-book performance.

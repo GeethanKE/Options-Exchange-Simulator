@@ -21,10 +21,10 @@ if(OES_BUILD_TESTS)
   FetchContent_Declare(
     Catch2
     GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-    GIT_TAG        v3.5.4
+    GIT_TAG        b5373dadca40b7edc8570cf9470b9b1cb1934d40 # v3.5.4
   )
   FetchContent_MakeAvailable(Catch2)
-  list(APPEND CMAKE_MODULE_PATH "${Catch2_SOURCE_DIR}/extras")
+  list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
   include(CTest)
   include(Catch)
   enable_testing()

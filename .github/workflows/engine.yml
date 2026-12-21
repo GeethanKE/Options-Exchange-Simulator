@@ -1,0 +1,30 @@
+name: Order book
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [release, sanitized]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Configure C++20
+        env:
+          MODE: ${{ matrix.build }}
+        run: |
+          args=(-DCMAKE_BUILD_TYPE=Release)
+          if [[ "$MODE" == sanitized ]]; then
+            args=(-DCMAKE_BUILD_TYPE=Debug "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer")
+          fi
+          cmake -S options-exchange-sim -B build -DOES_BUILD_BENCH=OFF "${args[@]}"
+      - run: cmake --build build --parallel 3
+      - run: ctest --test-dir build --output-on-failure --timeout 60 --no-tests=error

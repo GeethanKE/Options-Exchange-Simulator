@@ -4,6 +4,7 @@
 #include <functional>
 #include <list>
 #include <map>
+#include <memory_resource>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -43,12 +44,14 @@ struct Order {
 
 // One price level: a time-ordered (FIFO) queue of resting orders sharing a
 // price, plus the aggregate open quantity at that price for O(1) depth
-// queries. std::list is used (rather than std::deque/vector) so that
+// queries. std::pmr::list is used (rather than std::deque/vector) so that
 // cancelling or matching an order anywhere in the queue does not invalidate
 // iterators/references to any *other* order at the same level -- this is
 // what makes O(1) cancel/modify via a stored iterator safe.
 struct PriceLevel {
-    std::list<Order> orders;
+    explicit PriceLevel(std::pmr::memory_resource* memory = std::pmr::get_default_resource())
+        : orders(memory) {}
+    std::pmr::list<Order> orders;
     Quantity total_quantity = 0;
 };
 
@@ -94,7 +97,7 @@ struct ExecutionResult {
 //     std::greater<Price>; asks: lowest price first, via the default
 //     std::less<Price>).
 //   - std::unordered_map<OrderId, OrderLocation> for O(1) cancel/modify
-//     lookup. OrderLocation stores the side, price, and a std::list
+//     lookup. OrderLocation stores the side, price, and a std::pmr::list
 //     iterator, which is the stable, O(1)-erase equivalent of a raw
 //     Order* into the owning PriceLevel's FIFO queue.
 //
@@ -123,7 +126,14 @@ struct ExecutionResult {
 //     ExecutionResult::resting (== false).
 class OrderBook {
 public:
-    explicit OrderBook(std::string symbol);
+    // The resource must outlive the book. A book owns iterators into its own
+    // queues, so copying or assigning across allocators would invalidate IDs.
+    explicit OrderBook(std::string symbol,
+                       std::pmr::memory_resource* memory = std::pmr::get_default_resource());
+    OrderBook(OrderBook&&) = default;
+    OrderBook(const OrderBook&) = delete;
+    OrderBook& operator=(const OrderBook&) = delete;
+    OrderBook& operator=(OrderBook&&) = delete;
 
     const std::string& symbol() const noexcept { return symbol_; }
 
@@ -174,12 +184,12 @@ private:
     struct OrderLocation {
         Side side;
         Price price;
-        std::list<Order>::iterator iterator;
+        std::pmr::list<Order>::iterator iterator;
     };
 
     // Bids: best (highest) price first. Asks: best (lowest) price first.
-    using BidLevels = std::map<Price, PriceLevel, std::greater<Price>>;
-    using AskLevels = std::map<Price, PriceLevel, std::less<Price>>;
+    using BidLevels = std::pmr::map<Price, PriceLevel, std::greater<Price>>;
+    using AskLevels = std::pmr::map<Price, PriceLevel, std::less<Price>>;
 
     ExecutionResult submit_limit_order(OrderId id, Side side, Price price,
                                         Quantity quantity);
@@ -201,7 +211,7 @@ private:
     std::string symbol_;
     BidLevels bids_;
     AskLevels asks_;
-    std::unordered_map<OrderId, OrderLocation> index_;
+    std::pmr::unordered_map<OrderId, OrderLocation> index_;
     TradeCallback trade_callback_;
     OrderId next_order_id_ = 1;
     std::uint64_t next_sequence_ = 1;
